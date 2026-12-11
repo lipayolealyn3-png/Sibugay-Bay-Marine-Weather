@@ -6,9 +6,10 @@
 
 ## Public APIs Used (Keyless)
 1. **Open-Meteo Weather Forecast API**
-   `https://api.open-meteo.com/v1/forecast?latitude=7.7844&longitude=122.5867&hourly=temperature_2m,precipitation_probability,wind_speed_10m,wind_gusts_10m&timezone=Asia%2FManila&forecast_days=3`
+   https://api.open-meteo.com/v1/forecast?latitude=7.78&longitude=122.59&hourly=temperature_2m&timezone=auto
 2. **Open-Meteo Marine API**
-   `https://marine-api.open-meteo.com/v1/marine?latitude=7.7844&longitude=122.5867&hourly=wave_height,wind_wave_height,swell_wave_height&timezone=Asia%2FManila&forecast_days=3`
+   `https://marine-api.open-meteo.com/v1/marine?latitude=7.65&longitude=122.65&hourly=wave_height,wind_wave_height,sea_surface_temperature&timezone=auto
+'
 
 ## Charts & Features
 - **Wind Speed & Gusts (Line Chart)** — tracks sustained wind and sudden squall gusts.
