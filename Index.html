@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sibugay Bay Fisherfolk &amp; Marine Weather</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .tab-btn[aria-selected="true"] {
+      background-color: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 1px 3px rgba(2, 132, 199, 0.3);
+    }
+    .tab-btn[aria-selected="false"] {
+      color: #475569;
+    }
+    .tab-btn[aria-selected="false"]:hover {
+      background-color: #e2e8f0;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-sky-600/20 border border-sky-400/30 flex items-center justify-center text-sky-400">
+          <i data-lucide="anchor" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">Sibugay Bay Marine Weather</h1>
+          <p class="text-xs text-slate-400">Ipil, Zamboanga Sibugay &bull; 7.78°N, 122.59°E</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <span id="dataSourceBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          Verified Dec 10, 2026
+        </span>
+        <button id="refreshBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white transition cursor-pointer">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Refresh Live</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <div class="bg-white border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto" role="tablist" aria-label="Dashboard sections">
+      <button type="button" role="tab" aria-selected="true" data-tab="dashboard" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5 cursor-pointer">
+        <i data-lucide="waves" class="w-4 h-4"></i>
+        Marine Dashboard
+      </button>
+      <button type="button" role="tab" aria-selected="false" data-tab="simulator" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5 cursor-pointer">
+        <i data-lucide="compass" class="w-4 h-4"></i>
+        Vessel Safety Simulator
+      </button>
+      <button type="button" role="tab" aria-selected="false" data-tab="guide" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5 cursor-pointer">
+        <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+        PAGASA Guide &amp; Checklist
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastBanner" class="hidden max-w-6xl mx-auto px-4 sm:px-6 pt-4 w-full">
+    <div id="toastInner" class="rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium flex items-center justify-between gap-3 border">
+      <span id="toastMessage"></span>
+      <button id="toastClose" type="button" class="text-current opacity-70 hover:opacity-100 cursor-pointer" aria-label="Dismiss notification">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 w-full flex-1 space-y-6">
+
+    <!-- TAB 1: MARINE DASHBOARD -->
+    <section id="tab-dashboard" class="space-y-6">
+      <!-- Advisory Status Banner -->
+      <div id="advisoryBanner" class="rounded-2xl p-4 sm:p-5 border bg-amber-50 border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-start gap-3.5">
+          <div id="advisoryIconWrap" class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="advisoryBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide bg-amber-200/80 text-amber-900">CAUTION — NEARSHORE</span>
+              <span class="text-xs text-slate-600 font-medium">PAGASA Gale Warning: None Issued</span>
+            </div>
+            <h2 id="advisoryHeadline" class="text-base sm:text-lg font-bold text-slate-900 mt-1">Light Thunderstorm Rain Tapering Off by 6:00 PM</h2>
+            <p id="advisorySubtext" class="text-xs sm:text-sm text-slate-700 mt-0.5">Coastal waters are slight to moderate (0.6–2.5 m) with light NE winds. Rain chance drops to 0% from 6:00 PM onward.</p>
+          </div>
+        </div>
+        <div class="shrink-0 flex items-center gap-2">
+          <button id="openSimBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 transition cursor-pointer">
+            Test My Vessel &rarr;
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 text-xs font-medium">
+            <span>Temperature</span>
+            <i data-lucide="thermometer" class="w-4 h-4 text-orange-500"></i>
+          </div>
+          <div id="kpiTemp" class="text-2xl sm:text-3xl font-bold text-slate-900 mt-2">31°C</div>
+          <p id="kpiFeels" class="text-xs text-slate-500 mt-1">Feels like 36°C &bull; 72% RH</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 text-xs font-medium">
+            <span>Surface Wind</span>
+            <i data-lucide="wind" class="w-4 h-4 text-sky-500"></i>
+          </div>
+          <div id="kpiWind" class="text-2xl sm:text-3xl font-bold text-slate-900 mt-2">5 km/h</div>
+          <p id="kpiWindDir" class="text-xs text-slate-500 mt-1">From Northeast (3 mph)</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 text-xs font-medium">
+            <span>Coastal Waves</span>
+            <i data-lucide="waves" class="w-4 h-4 text-cyan-600"></i>
+          </div>
+          <div id="kpiWave" class="text-2xl sm:text-3xl font-bold text-slate-900 mt-2">0.6–2.5 m</div>
+          <p id="kpiSeaState" class="text-xs text-slate-500 mt-1">Slight to Moderate (PAGASA)</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 text-xs font-medium">
+            <span>Rain Chance</span>
+            <i data-lucide="cloud-rain" class="w-4 h-4 text-indigo-500"></i>
+          </div>
+          <div id="kpiRain" class="text-2xl sm:text-3xl font-bold text-slate-900 mt-2">33%</div>
+          <p id="kpiCondition" class="text-xs text-slate-500 mt-1">Light thunderstorm rain</p>
+        </div>
+      </div>
+
+      <!-- Tonight's Hourly Strip -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-slate-900">Tonight's Fishing Window (Ipil &amp; Sibugay Bay)</h3>
+            <p class="text-xs text-slate-500">Hourly temperature, wind, and rain probability from 16:00 to 23:00 PST</p>
+          </div>
+          <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+            Clearer Window: 18:00–23:00
+          </span>
+        </div>
+        <div id="hourlyGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5"></div>
+      </div>
+
+      <!-- 5-Day Forecast Chart + Cards -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">5-Day Rain &amp; Temperature Trend</h3>
+              <p class="text-xs text-slate-500">High temperature (°C) vs. daytime rain chance (%)</p>
+            </div>
+          </div>
+          <div class="relative h-64 w-full">
+            <canvas id="forecastChart"></canvas>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-col">
+          <h3 class="text-sm sm:text-base font-bold text-slate-900 mb-3">5-Day Outlook</h3>
+          <div id="dailyList" class="divide-y divide-slate-100 flex-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: VESSEL SAFETY SIMULATOR -->
+    <section id="tab-simulator" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Controls -->
+        <div class="lg:col-span-6 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-5">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Small-Vessel Safety Simulator</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Adjust boat class and sea conditions to evaluate sail safety thresholds.</p>
+          </div>
+
+          <div class="space-y-2">
+            <label for="vesselSelect" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Vessel Type</label>
+            <select id="vesselSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="paddle">Non-motorized Banca / Paddle Boat</option>
+              <option value="small" selected>Small Motorized Banca (&lt; 3 GT)</option>
+              <option value="medium">Medium Municipal Boat (3–15 GT)</option>
+            </select>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex justify-between text-xs font-semibold text-slate-700">
+              <label for="simWind">Wind Speed</label>
+              <span id="simWindVal" class="text-sky-700 font-bold">15 km/h</span>
+            </div>
+            <input id="simWind" type="range" min="0" max="70" step="1" value="15" class="w-full accent-sky-600 cursor-pointer" />
+            <div class="flex justify-between text-[11px] text-slate-400">
+              <span>0 km/h (Calm)</span>
+              <span>35 km/h (Fresh)</span>
+              <span>70 km/h (Gale)</span>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex justify-between text-xs font-semibold text-slate-700">
+              <label for="simWave">Wave Height</label>
+              <span id="simWaveVal" class="text-sky-700 font-bold">1.0 m</span>
+            </div>
+            <input id="simWave" type="range" min="0" max="4.5" step="0.1" value="1.0" class="w-full accent-sky-600 cursor-pointer" />
+            <div class="flex justify-between text-[11px] text-slate-400">
+              <span>0.0 m (Smooth)</span>
+              <span>2.5 m (Rough)</span>
+              <span>4.5 m (Very Rough)</span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+            <div>
+              <div class="text-sm font-semibold text-slate-800">Active Thunderstorm / Lightning</div>
+              <div class="text-xs text-slate-500">Localized squalls or PAGASA thunderstorm advisory</div>
+            </div>
+            <button id="simStormToggle" type="button" role="switch" aria-checked="false" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-300 transition-colors">
+              <span id="simStormKnob" class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition translate-x-0"></span>
+            </button>
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button id="presetTodayBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+              Load Tonight's Calm (5 km/h, 0.8 m)
+            </button>
+            <button id="presetSquallBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-100 hover:bg-amber-200 text-amber-900 cursor-pointer">
+              Simulate Squall (38 km/h, 2.2 m)
+            </button>
+          </div>
+        </div>
+
+        <!-- Output Card -->
+        <div class="lg:col-span-6 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Safety Assessment</span>
+              <span id="simVesselBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">Small Motorized Banca</span>
+            </div>
+
+            <div id="simResultBox" class="rounded-2xl p-5 border">
+              <div id="simStatusLabel" class="text-xl sm:text-2xl font-bold">GO — FAVORABLE</div>
+              <p id="simStatusDesc" class="text-sm mt-1.5"></p>
+            </div>
+
+            <div>
+              <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">Key Factors &amp; Guidance</h3>
+              <ul id="simReasonsList" class="space-y-2 text-sm text-slate-700"></ul>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-600">
+            <strong>Note:</strong> Always defer to official Philippine Coast Guard (PCG) sea-travel suspensions and local MDRRMO / Barangay advisories before departure.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PAGASA GUIDE & CHECKLIST -->
+    <section id="tab-guide" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- PAGASA Sea State Scale -->
+        <div class="lg:col-span-7 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">PAGASA Coastal Water &amp; Gale Reference</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Standard wave-height categories used in Philippine marine forecasts.</p>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500">
+                  <th class="py-2.5 pr-3 font-semibold">Sea State</th>
+                  <th class="py-2.5 px-3 font-semibold">Wave Height</th>
+                  <th class="py-2.5 pl-3 font-semibold">Small Banca Guidance</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr>
+                  <td class="py-2.5 pr-3 font-semibold text-emerald-700">Calm to Slight</td>
+                  <td class="py-2.5 px-3">0.0 – 1.25 m</td>
+                  <td class="py-2.5 pl-3 text-slate-600">Generally favorable for municipal &amp; nearshore fishing.</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-3 font-semibold text-amber-700">Moderate</td>
+                  <td class="py-2.5 px-3">1.25 – 2.5 m</td>
+                  <td class="py-2.5 pl-3 text-slate-600">Exercise caution; avoid exposed offshore waters in small boats.</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-3 font-semibold text-rose-700">Rough to Very Rough</td>
+                  <td class="py-2.5 px-3">2.5 – 4.5+ m</td>
+                  <td class="py-2.5 pl-3 text-slate-600">Gale Warning threshold; dangerous for small seacraft. Stay ashore.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Pre-Sail Safety Checklist -->
+        <div class="lg:col-span-5 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">Pre-Departure Checklist</h2>
+              <p class="text-xs text-slate-500 mt-0.5"><span id="checklistProgress">0 of 6</span> items ready</p>
+            </div>
+            <button id="resetChecklistBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+              Reset
+            </button>
+          </div>
+
+          <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+            <div id="checklistBar" class="bg-sky-600 h-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+
+          <div id="checklistItems" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500">
+    Baseline data: PAGASA &amp; Google Weather for Ipil, Zamboanga Sibugay (Dec 10, 2026) &bull; Live refresh via Open-Meteo
+  </footer>
+
+  <script>
+    // Verified Dec 10, 2026 baseline dataset
+    const BASELINE_DATA = {
+      sourceLabel: 'Verified Dec 10, 2026',
+      current: {
+        temp: 31,
+        feelsLike: 36,
+        humidity: 72,
+        windKmh: 5,
+        windMph: 3,
+        windDir: 'Northeast',
+        waveRange: '0.6–2.5 m',
+        seaState: 'Slight to Moderate (PAGASA)',
+        rainChance: 33,
+        condition: 'Light thunderstorm rain'
+      },
+      hourly: [
+        { time: '16:00', temp: 31, rain: 45, windMph: 3, dir: 'NE', cond: 'Scattered thunderstorms' },
+        { time: '17:00', temp: 30, rain: 25, windMph: 3, dir: 'N', cond: 'Chance of showers' },
+        { time: '18:00', temp: 29, rain: 0, windMph: 3, dir: 'N', cond: 'Partly cloudy' },
+        { time: '19:00', temp: 29, rain: 0, windMph: 3, dir: 'N', cond: 'Clear / periodic clouds' },
+        { time: '20:00', temp: 28, rain: 0, windMph: 4, dir: 'N', cond: 'Clear' },
+        { time: '21:00', temp: 28, rain: 0, windMph: 3, dir: 'N', cond: 'Clear' },
+        { time: '22:00', temp: 27, rain: 0, windMph: 3, dir: 'N', cond: 'Clear' },
+        { time: '23:00', temp: 27, rain: 0, windMph: 2, dir: 'N', cond: 'Clear' }
+      ],
+      daily: [
+        { day: 'Fri, Dec 11', cond: 'Partly sunny', high: 32, low: 26, rain: 30, windMph: 4, dir:30, windMph: 4, dir: 'N' },
+        { day: 'Sat, Dec 12', cond: 'Scattered thunderstorms', high: 31, low: 26, rain: 45, windMph: 4, dir: 'N' },
+        { day: 'Sun, Dec 13', cond: 'Partly sunny', high: 32, low: 26, rain: 15, windMph: 4, dir: 'N' },
+        { day: 'Mon, Dec 14', cond: 'Sunny', high: 32, low: 26, rain: 0, windMph: 5, dir: 'N' },
+        { day: 'Tue, Dec 15', cond: 'Mostly sunny', high: 32, low: 26, rain: 10, windMph: 5, dir: 'N' }
+      ]
+    };
+
+    const CHECKLIST_ITEMS = [
+      { id: 'chk1', label: 'Check latest PAGASA Gale Warning & local thunderstorm advisory' },
+      { id: 'chk2', label: 'Verify life jackets (PFDs) & bailer / bilge pump onboard' },
+      { id: 'chk3', label: 'Charge VHF radio or waterproofed mobile phone + powerbank' },
+      { id: 'chk4', label: 'Inspect fuel reserve, engine cooling, & spare spark plug/paddle' },
+      { id: 'chk5', label: 'Check navigation lights & flashlight for night/early-morning trips' },
+      { id: 'chk6', label: 'Log departure time & fishing area with family or Barangay bantay-dagat' }
+    ];
+
+    const state = {
+      activeTab: 'dashboard',
+      weatherData: JSON.parse(JSON.stringify(BASELINE_DATA)),
+      sim: {
+        vessel: 'small',
+        wind: 15,
+        wave: 1.0,
+        storm: false
+      },
+      checkedIds: {}
+    };
+
+    let forecastChartInstance = null;
+
+    function loadSavedChecklist() {
+      try {
+        const raw = localStorage.getItem('sibugay_fisher_checklist');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            state.checkedIds = parsed;
+          }
+        }
+      } catch (e) {
+        // Ignore storage errors in restricted environments
+      }
+    }
+
+    function saveChecklist() {
+      try {
+        localStorage.setItem('sibugay_fisher_checklist', JSON.stringify(state.checkedIds));
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    function showToast(msg, type = 'info') {
+      const banner = document.getElementById('toastBanner');
+      const inner = document.getElementById('toastInner');
+      const text = document.getElementById('toastMessage');
+      text.textContent = msg;
+      inner.className = 'rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium flex items-center justify-between gap-3 border ';
+      if (type === 'success') {
+        inner.className += 'bg-emerald-50 border-emerald-200 text-emerald-800';
+      } else if (type === 'warn') {
+        inner.className += 'bg-amber-50 border-amber-200 text-amber-900';
+      } else {
+        inner.className += 'bg-sky-50 border-sky-200 text-sky-900';
+      }
+      banner.classList.remove('hidden');
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isSelected = btn.dataset.tab === tabName;
+        btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      });
+      ['dashboard', 'simulator', 'guide'].forEach(t => {
+        const sec = document.getElementById('tab-' + t);
+        if (t === tabName) {
+          sec.classList.remove('hidden');
+        } else {
+          sec.classList.add('hidden');
+        }
+      });
+      if (tabName === 'dashboard' && forecastChartInstance) {
+        forecastChartInstance.resize();
+      }
+    }
+
+    function renderDashboard() {
+      const d = state.weatherData;
+      document.getElementById('dataSourceBadge').innerHTML =
+        `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${d.sourceLabel}`;
+
+      document.getElementById('kpiTemp').textContent = `${d.current.temp}°C`;
+      document.getElementById('kpiFeels').textContent = `Feels like ${d.current.feelsLike}°C • ${d.current.humidity}% RH`;
+      document.getElementById('kpiWind').textContent = `${d.current.windKmh} km/h`;
+      document.getElementById('kpiWindDir').textContent = `From ${d.current.windDir} (${d.current.windMph} mph)`;
+      document.getElementById('kpiWave').textContent = d.current.waveRange;
+      document.getElementById('kpiSeaState').textContent = d.current.seaState;
+      document.getElementById('kpiRain').textContent = `${d.current.rainChance}%`;
+      document.getElementById('kpiCondition').textContent = d.current.condition;
+
+      // Hourly strip
+      const hourlyGrid = document.getElementById('hourlyGrid');
+      hourlyGrid.innerHTML = d.hourly.map(h => {
+        const isClear = h.rain === 0;
+        const badgeCls = isClear ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800';
+        return `
+          <div class="rounded-xl border border-slate-200 p-3 bg-slate-50/70 flex flex-col justify-between gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-800">${h.time}</span>
+              <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded ${badgeCls}">${h.rain}%</span>
+            </div>
+            <div class="text-lg font-bold text-slate-900">${h.temp}°C</div>
+            <div class="text-[11px] text-slate-500 leading-tight">${h.cond}</div>
+            <div class="text-[11px] text-slate-400">${h.windMph} mph ${h.dir}</div>
+          </div>
+        `;
+      }).join('');
+
+      // Daily list
+      const dailyList = document.getElementById('dailyList');
+      dailyList.innerHTML = d.daily.map(day => {
+        const rainBadge = day.rain >= 40
+          ? 'bg-amber-100 text-amber-800'
+          : (day.rain === 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-50 text-sky-700');
+        return `
+          <div class="py-2.5 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-sm font-semibold text-slate-900">${day.day}</div>
+              <div class="text-xs text-slate-500">${day.cond} &bull; ${day.windMph} mph ${day.dir}</div>
+            </div>
+            <div class="flex items-center gap-2.5 shrink-0">
+              <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${rainBadge}">${day.rain}% rain</span>
+              <span class="text-sm font-bold text-slate-800 w-16 text-right">${day.high}° / ${day.low}°</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      renderChart();
+    }
+
+    function renderChart() {
+      const ctx = document.getElementById('forecastChart');
+      if (!ctx || typeof Chart === 'undefined') return;
+
+      const labels = state.weatherData.daily.map(d => d.day.split(',')[0]);
+      const highs = state.weatherData.daily.map(d => d.high);
+      const rains = state.weatherData.daily.map(d => d.rain);
+
+      if (forecastChartInstance) {
+        forecastChartInstance.destroy();
+      }
+
+      forecastChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Rain Chance (%)',
+              data: rains,
+              backgroundColor: 'rgba(14, 165, 233, 0.25)',
+              borderColor: 'rgba(2, 132, 199, 0.9)',
+              borderWidth: 1.5,
+              borderRadius: 6,
+              yAxisID: 'yRain'
+            },
+            {
+              label: 'High Temp (°C)',
+              data: highs,
+              type: 'line',
+              borderColor: '#f97316',
+              backgroundColor: '#f97316',
+              tension: 0.3,
+              pointRadius: 4,
+              yAxisID: 'yTemp'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            yRain: {
+              type: 'linear',
+              position: 'left',
+              min: 0,
+              max: 100,
+              title: { display: true, text: 'Rain (%)', font: { size: 11 } }
+            },
+            yTemp: {
+              type: 'linear',
+              position: 'right',
+              min: 20,
+              max: 38,
+              grid: { drawOnChartArea: false },
+              title: { display: true, text: 'Temp (°C)', font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    function renderSimulator() {
+      const { vessel, wind, wave, storm } = state.sim;
+      document.getElementById('simWindVal').textContent = `${wind} km/h`;
+      document.getElementById('simWaveVal').textContent = `${wave.toFixed(1)} m`;
+
+      const vesselNames = {
+        paddle: 'Non-motorized Banca',
+        small: 'Small Motorized Banca (< 3 GT)',
+        medium: 'Medium Municipal Boat (3–15 GT)'
+      };
+      document.getElementById('simVesselBadge').textContent = vesselNames[vessel];
+
+      // Thresholds per vessel class
+      const limits = {
+        paddle: { cautionWind: 18, noSailWind: 28, cautionWave: 0.8, noSailWave: 1.3 },
+        small:  { cautionWind: 28, noSailWind: 45, cautionWave: 1.3, noSailWave: 2.5 },
+        medium: { cautionWind: 38, noSailWind: 55, cautionWave: 2.0, noSailWave: 3.0 }
+      }[vessel];
+
+      const reasons = [];
+      let level = 'go';
+
+      if (wave >= limits.noSailWave || wind >= limits.noSailWind || (storm && vessel === 'paddle')) {
+        level = 'nosail';
+      } else if (wave >= limits.cautionWave || wind >= limits.cautionWind || storm) {
+        level = 'caution';
+      }
+
+      if (wave >= limits.noSailWave) {
+        reasons.push(`Wave height (${wave.toFixed(1)} m) exceeds safe limit (${limits.noSailWave} m) for this vessel.`);
+      } else if (wave >= limits.cautionWave) {
+        reasons.push(`Moderate waves (${wave.toFixed(1)} m) require caution near open bay waters.`);
+      } else {
+        reasons.push(`Wave height (${wave.toFixed(1)} m) is within comfortable operating range.`);
+      }
+
+      if (wind >= limits.noSailWind) {
+        reasons.push(`Wind speed (${wind} km/h) poses capsize/swamping risk.`);
+      } else if (wind >= limits.cautionWind) {
+        reasons.push(`Fresh winds (${wind} km/h) can build steep choppy waves quickly.`);
+      } else {
+        reasons.push(`Light winds (${wind} km/h) allow steady navigation.`);
+      }
+
+      if (storm) {
+        reasons.push('Active thunderstorm increases sudden squall, gust, and lightning hazards.');
+      }
+
+      const box = document.getElementById('simResultBox');
+      const label = document.getElementById('simStatusLabel');
+      const desc = document.getElementById('simStatusDesc');
+
+      if (level === 'nosail') {
+        box.className = 'rounded-2xl p-5 border bg-rose-50 border-rose-200 text-rose-950';
+        label.textContent = 'NO-SAIL — STAY ASHORE';
+        desc.textContent = 'Conditions exceed safe operating limits for this boat class. Postpone trip until seas subside.';
+      } else if (level === 'caution') {
+        box.className = 'rounded-2xl p-5 border bg-amber-50 border-amber-200 text-amber-950';
+        label.textContent = 'CAUTION — NEARSHORE ONLY';
+        desc.textContent = 'Operate close to sheltered shoreline, wear PFDs, and monitor sky/PAGASA updates closely.';
+      } else {
+        box.className = 'rounded-2xl p-5 border bg-emerald-50 border-emerald-200 text-emerald-950';
+        label.textContent = 'GO — FAVORABLE CONDITIONS';
+        desc.textContent = 'Sea and wind conditions are generally favorable. Complete pre-departure safety checks before launching.';
+      }
+
+      document.getElementById('simReasonsList').innerHTML = reasons
+        .map(r => `<li class="flex items-start gap-2"><span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span><span>${r}</span></li>`)
+        .join('');
+
+      // Sync storm switch UI
+      const toggle = document.getElementById('simStormToggle');
+      const knob = document.getElementById('simStormKnob');
+      toggle.setAttribute('aria-checked', storm ? 'true' : 'false');
+      toggle.className = `relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${storm ? 'bg-amber-500' : 'bg-slate-300'}`;
+      knob.className = `pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${storm ? 'translate-x-5' : 'translate-x-0'}`;
+    }
+
+    function renderChecklist() {
+      const container = document.getElementById('checklistItems');
+      let done = 0;
+
+      container.innerHTML = CHECKLIST_ITEMS.map(item => {
+        const checked = Boolean(state.checkedIds[item.id]);
+        if (checked) done++;
+        return `
+          <label class="flex items-start gap-3 p-2.5 rounded-xl border ${checked ? 'bg-sky-50/70 border-sky-200' : 'bg-white border-slate-200'} cursor-pointer hover:bg-slate-50 transition">
+            <input type="checkbox" data-chk-id="${item.id}" ${checked ? 'checked' : ''} class="mt-0.5 h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer" />
+            <span class="text-xs sm:text-sm ${checked ? 'line-through text-slate-400' : 'text-slate-700 font-medium'}">${item.label}</span>
+          </label>
+        `;
+      }).join('');
+
+      const pct = Math.round((done / CHECKLIST_ITEMS.length) * 100);
+      document.getElementById('checklistProgress').textContent = `${done} of ${CHECKLIST_ITEMS.length}`;
+      document.getElementById('checklistBar').style.width = `${pct}%`;
+
+      container.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+        cb.addEventListener('change', () => {
+          state.checkedIds[cb.dataset.chkId] = cb.checked;
+          saveChecklist();
+          renderChecklist();
+        });
+      });
+    }
+
+    async function refreshLiveWeather() {
+      const btn = document.getElementById('refreshBtn');
+      btn.disabled = true;
+      btn.classList.add('opacity-70');
+      try {
+        const wUrl = 'https://api.open-meteo.com/v1/forecast?latitude=7.7844&longitude=122.5867&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation_probability,wind_speed_10m,wind_direction_10m&timezone=Asia%2FManila';
+        const mUrl = 'https://marine-api.open-meteo.com/v1/marine?latitude=7.7844&longitude=122.5867&current=wave_height&timezone=Asia%2FManila';
+        const [wRes, mRes] = await Promise.all([fetch(wUrl), fetch(mUrl)]);
+        if (!wRes.ok || !mRes.ok) throw new Error('API error');
+        const wJson = await wRes.json();
+        const mJson = await mRes.json();
+
+        const c = wJson.current || {};
+        const m = mJson.current || {};
+        const windKmh = Math.round(c.wind_speed_10m ?? state.weatherData.current.windKmh);
+        const windMph = Math.round(windKmh * 0.621371);
+        const waveVal = m.wave_height != null ? `${Number(m.wave_height).toFixed(1)} m` : state.weatherData.current.waveRange;
+
+        state.weatherData.sourceLabel = 'Live Open-Meteo Feed';
+        state.weatherData.current = {
+          temp: Math.round(c.temperature_2m ?? state.weatherData.current.temp),
+          feelsLike: Math.round(c.apparent_temperature ?? state.weatherData.current.feelsLike),
+          humidity: Math.round(c.relative_humidity_2m ?? state.weatherData.current.humidity),
+          windKmh,
+          windMph,
+          windDir: c.wind_direction_10m != null ? `${Math.round(c.wind_direction_10m)}°` : state.weatherData.current.windDir,
+          waveRange: waveVal,
+          seaState: 'Open-Meteo Marine Model',
+          rainChance: Math.round(c.precipitation_probability ?? state.weatherData.current.rainChance),
+          condition: 'Live coastal observation'
+        };
+        renderDashboard();
+        showToast('Live weather and marine wave data updated.', 'success');
+      } catch (err) {
+        showToast('Could not reach live feed; displaying verified Dec 10, 2026 baseline.', 'warn');
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('opacity-70');
+      }
+    }
+
+    function init() {
+      loadSavedChecklist();
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('openSimBtn').addEventListener('click', () => switchTab('simulator'));
+      document.getElementById('refreshBtn').addEventListener('click', refreshLiveWeather);
+      document.getElementById('toastClose').addEventListener('click', () => {
+        document.getElementById('toastBanner').classList.add('hidden');
+      });
+
+      // Simulator controls
+      document.getElementById('vesselSelect').addEventListener('change', (e) => {
+        state.sim.vessel = e.target.value;
+        renderSimulator();
+      });
+      document.getElementById('simWind').addEventListener('input', (e) => {
+        state.sim.wind = Number(e.target.value);
+        renderSimulator();
+      });
+      document.getElementById('simWave').addEventListener('input', (e) => {
+        state.sim.wave = Number(e.target.value);
+        renderSimulator();
+      });
+      document.getElementById('simStormToggle').addEventListener('click', () => {
+        state.sim.storm = !state.sim.storm;
+        renderSimulator();
+      });
+      document.getElementById('presetTodayBtn').addEventListener('click', () => {
+        state.sim.wind = 5;
+        state.sim.wave = 0.8;
+        state.sim.storm = false;
+        document.getElementById('simWind').value = 5;
+        document.getElementById('simWave').value = 0.8;
+        renderSimulator();
+      });
+      document.getElementById('presetSquallBtn').addEventListener('click', () => {
+        state.sim.wind = 38;
+        state.sim.wave = 2.2;
+        state.sim.storm = true;
+        document.getElementById('simWind').value = 38;
+        document.getElementById('simWave').value = 2.2;
+        renderSimulator();
+      });
+
+      document.getElementById('resetChecklistBtn').addEventListener('click', () => {
+        state.checkedIds = {};
+        saveChecklist();
+        renderChecklist();
+      });
+
+      renderDashboard();
+      renderSimulator();
+      renderChecklist();
+
+      if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
