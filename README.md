@@ -2,7 +2,7 @@
 
 **Question:** When is it safe for small-scale fisherfolk in Sibugay Bay and nearby coastal towns to go out to sea this week based on wind, rain, and wave height?
 
-**Live App (Vercel):** https://your-app.vercel.app
+**Live App (Vercel):https://sibugay-bay-marine-weather.vercel.app
 
 ## Public APIs Used (Keyless)
 1. **Open-Meteo Weather Forecast API**
